@@ -1,7 +1,7 @@
 import { PORTAL_SHELL_RELEASE_ENABLED } from '@hermes/shared/portal-shell-flag'
 
 // Inlined: the notice shows when renderer assets may not load, so the wing cannot be a second request.
-import wingUrl from '../assets/dct-hermes-logo.svg?inline'
+import wingUrl from '../assets/dct-hermes-logo-small.png?inline'
 
 import { isTransparentWindow } from './transparent-windows'
 const SHELL_CHOICE_KEY = 'hermes.desktop.agentShell.v1'
@@ -62,11 +62,11 @@ function brandWing(): HTMLElement {
   wing.alt = ''
   wing.src = wingUrl
   Object.assign(wing.style, {
-    aspectRatio: '400 / 120',
+    maxHeight: '36vh',
     flexShrink: '0',
     margin: '0 0 24px',
     objectFit: 'contain',
-    width: 'min(32rem, 100%, 60vh)'
+    width: 'min(30rem, 100%, 60vh)'
   })
 
   return wing

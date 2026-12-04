@@ -1,5 +1,5 @@
-import logoPrimary from '../../../desktop/src/assets/dct-hermes-logo.svg'
-import logoWhite from '../../../desktop/src/assets/dct-hermes-logo-white.svg'
+import logoPrimary from '../../../desktop/src/assets/dct-hermes-logo.png'
+import logoWhite from '../../../desktop/src/assets/dct-hermes-logo-white.png'
 import { type RefObject, useEffect, useRef } from 'react'
 
 import { cn } from '../lib/utils'

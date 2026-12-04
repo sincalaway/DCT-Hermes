@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useRef } from 'react'
 
-import logoPrimary from '@/assets/dct-hermes-logo.svg'
-import logoWhite from '@/assets/dct-hermes-logo-white.svg'
+import logoPrimary from '@/assets/dct-hermes-logo.png'
+import logoWhite from '@/assets/dct-hermes-logo-white.png'
 import { cn } from '@/lib/utils'
 
 // How far the pointer can pull each fringe, as a share of the wing's width.
