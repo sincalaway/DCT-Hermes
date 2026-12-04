@@ -51,18 +51,18 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Copy-Item $msix.FullName "$out\DCT-Hermes-Setup-x64.msix"
           Copy-Item packaging\windows\Install-DCT-Hermes.ps1 $out
-          Compress-Archive -Path "$out\*" -DestinationPath DCT-Hermes-Windows-x64.zip
           Remove-Item sign.pfx
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: DCT-Hermes-Windows-x64
-          path: DCT-Hermes-Windows-x64.zip
-          retention-days: 30
+          # The MSIX is ~2.7 GB; GitHub release assets are capped at 2 GB, so ship split 7z volumes.
+          New-Item -ItemType Directory -Force -Path upload | Out-Null
+          7z a -t7z -mx=1 -v1900m upload\DCT-Hermes-Windows-x64.7z ".\dist-win\*"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem upload | ForEach-Object { '{0}  {1:N0} MB' -f $_.Name, ($_.Length / 1MB) }
 
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: gh release create $env:GITHUB_REF_NAME DCT-Hermes-Windows-x64.zip --title "DCT-Hermes $env:GITHUB_REF_NAME" --notes "Windows x64 installer. Unzip, right-click Install-DCT-Hermes.ps1, Run with PowerShell."
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "dct-build-$env:GITHUB_RUN_NUMBER" }
+          $notes = "Windows 11 x64 安装包。下载全部 .7z.00x 分卷，用 7-Zip 解压 .7z.001，然后右键 Install-DCT-Hermes.ps1 选择“使用 PowerShell 运行”。"
+          gh release create $tag (Get-ChildItem upload).FullName --target $env:GITHUB_SHA --title "DCT-Hermes $tag" --notes $notes
