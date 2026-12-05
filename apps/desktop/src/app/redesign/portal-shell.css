@@ -1836,3 +1836,12 @@ html[data-hermes-desktop-host='browser'][data-shell='portal'][data-portal-safe-a
   line-height: 1.4;
   text-align: center;
 }
+
+/* DCT-Hermes: full-colour logo in the rail header, no blue chip behind it. */
+:root[data-shell='portal'] .portal-nav-wing-badge.dct-nav-logo {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0;
+  background-color: transparent;
+  overflow: visible;
+}

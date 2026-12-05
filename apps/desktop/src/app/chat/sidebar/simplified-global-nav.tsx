@@ -13,7 +13,7 @@ import {
 } from 'react'
 import { useLocation } from 'react-router'
 
-import catalogWingRetro from '@/assets/catalog-wing-retro.svg'
+import dctBadge from '@/assets/dct-hermes-badge.png'
 import figmaRobot from '@/assets/figma-rail-robot.svg'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
@@ -222,15 +222,10 @@ function RailButton({
 
 /** Blue Hermes wing badge (HADESK-265 §2: 16×28 vertical badge centred on the 16px icon column). */
 function GlobalNavWingBadge() {
+  // DCT-Hermes: the brand logo itself, not the upstream masked wing glyph.
   return (
-    <span aria-hidden className="portal-nav-wing-badge" data-slot="global-nav-badge">
-      <span
-        className="portal-nav-wing-glyph"
-        style={{
-          WebkitMaskImage: `url(${catalogWingRetro})`,
-          maskImage: `url(${catalogWingRetro})`
-        }}
-      />
+    <span aria-hidden className="portal-nav-wing-badge dct-nav-logo" data-slot="global-nav-badge">
+      <img alt="" className="size-full object-contain" src={dctBadge} />
     </span>
   )
 }
