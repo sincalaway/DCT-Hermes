@@ -477,7 +477,41 @@ def profile_matches_home(name: str, home: Path | None = None) -> bool:
         if home is None:
             from hermes_constants import get_hermes_home
             home = get_hermes_home()
-        return Path(target).expanduser().resolve(strict=False) == Path(home).expanduser().resolve(strict=False)
+        if Path(target).expanduser().resolve(strict=False) == Path(home).expanduser().resolve(strict=False):
+            return True
+    except Exception:
+        return False
+    return _dct_same_home(name, target, home)
+
+
+def _dct_same_home(name, target, home) -> bool:
+    """DCT-Hermes: tolerant second check for packaged Windows installs.
+
+    The resolved paths can differ only by case, an 8.3 short name or an MSIX LocalAppData
+    redirect, and the desktop calls its own launch home ``default`` even when the default root
+    resolves elsewhere. Both made session create fail with ``profile_mismatch``."""
+    import os
+    try:
+        from hermes_constants import hermes_home_key
+        if hermes_home_key(target) == hermes_home_key(home):
+            return True
+    except Exception:
+        pass
+    try:
+        if os.path.samefile(target, home):
+            return True
+    except OSError:
+        pass
+    try:
+        canon = normalize_profile_name(str(name).strip())
+    except Exception:
+        return False
+    env_home = os.environ.get("HERMES_HOME", "").strip()
+    if canon != "default" or not env_home:
+        return False
+    try:
+        from hermes_constants import hermes_home_key
+        return hermes_home_key(env_home) == hermes_home_key(home)
     except Exception:
         return False
 
