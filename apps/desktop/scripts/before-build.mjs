@@ -147,7 +147,7 @@ function writeMsixExtensions() {
   //   * Id caps at 39 chars (opaque makeappx maxLength violation otherwise) —
   //     it only discriminates within the package, so it stays a fixed short
   //     literal and DisplayName carries the variant name.
-  const copilot = light
+  const copilot = (light || process.env.DCT_WIN10 !== '0')
     ? ''
     : `<uap3:Extension
     xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
@@ -164,11 +164,10 @@ function writeMsixExtensions() {
       <PressAndHoldStop>hermes://copilot-key/stop?state=Up</PressAndHoldStop>
     </uap3:Properties>
   </uap3:AppExtension>
-</uap3:Extension>
-${aliases}`
+</uap3:Extension>`
 
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, copilot)
+  fs.writeFileSync(file, copilot ? `${copilot}\n${aliases}` : aliases)
 }
 
 // The manifest fragments above are string templates; a display name or a

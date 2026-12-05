@@ -285,7 +285,9 @@ module.exports = {
     // 0x80080204 — A/B-verified against the 26100 kit; 18307 exactly
     // still failed on it, 22621 passes), and 22621 is the documented
     // Copilot hardware key floor anyway.
-    minVersion: '10.0.22621.0',
+    // DCT-Hermes: floor Windows 10 2004 (19041). The Copilot-key extension that
+    // needed 22621 is skipped unless DCT_WIN10=0 (see scripts/before-build.mjs).
+    minVersion: process.env.DCT_WIN10 === '0' ? '10.0.22621.0' : '10.0.19041.0',
     maxVersionTested: '10.0.26100.0',
     // Static path: the file itself is written by scripts/before-build.mjs at
     // build time (see the comment on the hook) — never at config require
