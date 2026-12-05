@@ -13055,6 +13055,32 @@ function createWindow() {
   })
 
   const createdMainWindow = mainWindow
+  // DCT-Hermes: on Windows the restored window could hang below the work area
+  // (under the taskbar), cutting the bottom status bar in half. Keep it inside.
+  if (IS_WINDOWS) {
+    const fitToWorkArea = () => {
+      if (createdMainWindow.isDestroyed() || createdMainWindow.isMaximized() || createdMainWindow.isFullScreen()) {
+        return
+      }
+
+      const b = createdMainWindow.getBounds()
+      const area = screen.getDisplayMatching(b).workArea
+      const height = Math.min(b.height, area.height)
+      const width = Math.min(b.width, area.width)
+      const x = Math.min(Math.max(b.x, area.x), area.x + area.width - width)
+      const y = Math.min(Math.max(b.y, area.y), area.y + area.height - height)
+
+      if (x !== b.x || y !== b.y || width !== b.width || height !== b.height) {
+        createdMainWindow.setBounds({ x, y, width, height })
+      }
+    }
+
+    createdMainWindow.once('ready-to-show', fitToWorkArea)
+    createdMainWindow.once('show', fitToWorkArea)
+    screen.on('display-metrics-changed', fitToWorkArea)
+    createdMainWindow.once('closed', () => screen.removeListener('display-metrics-changed', fitToWorkArea))
+  }
+
   minimizeToTray.registerWindow(createdMainWindow, { closeToTray: true })
   registerChatWindow(createdMainWindow)
   const defaultRoute = desktopProfilePreferences.getDefault()

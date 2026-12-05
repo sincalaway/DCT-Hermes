@@ -3,7 +3,7 @@ import './agent-orb.css'
 import { useStore } from '@nanostores/react'
 import type { CSSProperties } from 'react'
 
-import avatarSheet from '@/assets/agent-avatars-sheet.avif'
+import avatarSheet from '@/assets/agent-avatars-sheet.png'
 import dctAvatar from '@/assets/dct-hermes-agent-avatar.png'
 import { cn } from '@/lib/utils'
 import {
