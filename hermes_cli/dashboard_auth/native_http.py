@@ -59,8 +59,28 @@ def _own_profile(value, profile_id, *, current=True):
     # resolved target only by case, an 8.3 short name (ADMINI~1) or a symlink/junction, which
     # made every profile-selected write (e.g. the language switch) fail with a false mismatch.
     from hermes_constants import hermes_home_key
-    if target != Path(profile_id) and hermes_home_key(target) != hermes_home_key(profile_id):
-        raise PermissionError('profile_scope_mismatch')
+    if target == Path(profile_id) or hermes_home_key(target) == hermes_home_key(profile_id):
+        return
+    try:
+        import os
+        if os.path.samefile(target, profile_id):
+            return
+    except OSError:
+        pass
+    # DCT-Hermes: the desktop names its own launch home ``default`` ($HERMES_HOME), but on a
+    # packaged Windows install the registry's default root can resolve elsewhere (MSIX
+    # LocalAppData virtualization), so a grant for $HERMES_HOME was refused on every
+    # ``profile=default`` read/write (language switch, chat list). Accept ``default`` for
+    # the process's own HERMES_HOME only.
+    try:
+        from hermes_cli.profiles import normalize_profile_name
+        canon = normalize_profile_name(value.strip())
+    except Exception:
+        canon = value.strip().lower()
+    env_home = os.environ.get('HERMES_HOME', '').strip()
+    if canon == 'default' and env_home and hermes_home_key(env_home) == hermes_home_key(profile_id):
+        return
+    raise PermissionError('profile_scope_mismatch')
 
 
 async def _check_profile_scope(request, profile_id):
