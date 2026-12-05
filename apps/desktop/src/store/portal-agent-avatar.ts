@@ -259,6 +259,8 @@ export interface ResolvedPortalAgentAvatar {
   inverted: boolean
   image: null | string
   mask: PortalAgentSwatch
+  /** DCT-Hermes: true when no artwork was chosen for this agent (draws the DCT-Hermes logo). */
+  isDefault?: boolean
 }
 
 /** Resolve one agent's stored appearance. Local/unscoped agents read the bare key; remote
@@ -314,5 +316,8 @@ export function resolvePortalAgentAvatar(
       : (stored?.color ?? (isRemote ? resolveProfileColor(key, {}) : (profileColors[key] ?? resolveProfileColor(key, profileColors))))
   const mask = portalAgentSwatch(resolvedColor)
 
-  return { image, index, inverted, mask }
+  // DCT-Hermes: an agent nobody has given artwork shows the DCT-Hermes logo.
+  const isDefault = overrides?.index === undefined && !parsedShape && stored?.index === undefined
+
+  return { image, index, inverted, mask, isDefault }
 }

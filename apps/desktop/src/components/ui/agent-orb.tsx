@@ -4,6 +4,7 @@ import { useStore } from '@nanostores/react'
 import type { CSSProperties } from 'react'
 
 import avatarSheet from '@/assets/agent-avatars-sheet.avif'
+import dctAvatar from '@/assets/dct-hermes-agent-avatar.png'
 import { cn } from '@/lib/utils'
 import {
   $portalAgentAvatars,
@@ -62,6 +63,7 @@ export function AgentOrb({
     connectionId
   )
 
+  const photo = resolved.image ?? (resolved.isDefault ? dctAvatar : null)
   const row = Math.floor(resolved.index / PORTAL_AVATAR_GRID)
   const col = resolved.index % PORTAL_AVATAR_GRID
   const posX = `${(col / (PORTAL_AVATAR_GRID - 1)) * 100}%`
@@ -75,14 +77,14 @@ export function AgentOrb({
     <span
       aria-hidden
       className={cn('portal-agent-orb', className)}
-      data-avatar-index={resolved.image ? undefined : resolved.index}
-      data-inverted={resolved.inverted && !resolved.image ? 'true' : undefined}
+      data-avatar-index={photo ? undefined : resolved.index}
+      data-inverted={resolved.inverted && !photo ? 'true' : undefined}
       data-mask={resolved.mask.id}
       data-slot="agent-orb"
       style={style}
     >
-      {resolved.image ? (
-        <img alt="" className="portal-agent-orb-photo" src={resolved.image} />
+      {photo ? (
+        <img alt="" className="portal-agent-orb-photo" src={photo} />
       ) : (
         <>
           <span
