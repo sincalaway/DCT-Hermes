@@ -41,7 +41,41 @@ const defaultConfigClient: I18nConfigClient = {
     // No explicit scope: saveHermesConfig resolves the record's captured read
     // origin itself (resolveConfigWriteScope), and withConfigDisplayLanguage
     // retains that origin onto the derived record.
-    return saveHermesConfig(config, undefined, { preserveLanguage: true })
+    // DCT-Hermes: on Windows the profile-scoped write can be refused with
+    // 403 profile_scope_mismatch (packaged-app home path differs from the
+    // grant's). Retry once against the current profile, which the gateway
+    // always accepts.
+    return saveHermesConfig(config, undefined, { preserveLanguage: true }).catch(error => {
+      if (!/profile_scope_mismatch/.test(String((error as Error)?.message ?? error))) {
+        throw error
+      }
+
+      return window.hermesDesktop.api<{ ok: boolean }>({
+        path: '/api/config?preserve_language=true',
+        method: 'PUT',
+        body: { config }
+      })
+    })
+  }
+}
+
+// DCT-Hermes: the last language the user picked, kept on this machine so the
+// interface follows it even when the backend refuses to persist it.
+const LOCAL_LOCALE_KEY = 'dct-hermes.locale'
+
+function readLocalLocale(): null | string {
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage.getItem(LOCAL_LOCALE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writeLocalLocale(locale: string): void {
+  try {
+    window.localStorage.setItem(LOCAL_LOCALE_KEY, locale)
+  } catch {
+    // storage unavailable: nothing to remember
   }
 }
 
@@ -196,6 +230,14 @@ export function I18nProvider({
             return
           }
 
+          const localPick = readLocalLocale()
+
+          if (localPick && isSupportedLocaleValue(localPick)) {
+            setLocaleState(normalizeLocale(localPick))
+
+            return
+          }
+
           // Keep inference unsaved so OS language changes apply on the next boot
           // until the user explicitly picks a language. The saved ask is checked
           // again after the probe: its pack may have arrived in the meantime.
@@ -247,6 +289,7 @@ export function I18nProvider({
       userLocaleRef.current = true
       setSaveError(null)
       setLocaleState(next)
+      writeLocalLocale(next)
       requestedRef.current = next
       $requestedLocale.set(next)
 
@@ -265,6 +308,14 @@ export function I18nProvider({
         }
       } catch (error) {
         const nextError = toError(error)
+
+        // DCT-Hermes: the pick is already remembered on this machine, so keep
+        // the interface in the chosen language instead of rolling back.
+        if (/profile_scope_mismatch/.test(nextError.message)) {
+          console.warn('[i18n] language kept locally; backend refused to persist it', nextError)
+
+          return
+        }
 
         // The write still belongs to the GET's captured origin, but its late
         // outcome must not roll another profile's chrome back to this one.
