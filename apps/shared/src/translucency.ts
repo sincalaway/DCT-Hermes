@@ -136,9 +136,11 @@ const DEFAULT_VALUES: Record<'mac' | 'windows', Record<Appearance, TranslucencyV
     light: { intensity: 29, fade: 0, material: 'header', scope: DEFAULT_GLASS_SCOPE },
     dark: { intensity: 29, fade: 0, material: 'titlebar', scope: DEFAULT_GLASS_SCOPE }
   },
+  // DCT-Hermes: Windows starts fully opaque. On Windows 10 (no system backdrop) the
+  // translucency lever fades the WHOLE window, so text from apps behind bleeds through.
   windows: {
-    light: { intensity: 29, fade: 0, material: 'under-window', scope: DEFAULT_GLASS_SCOPE },
-    dark: { intensity: 29, fade: 0, material: 'under-window', scope: DEFAULT_GLASS_SCOPE }
+    light: { intensity: 0, fade: 0, material: 'under-window', scope: DEFAULT_GLASS_SCOPE },
+    dark: { intensity: 0, fade: 0, material: 'under-window', scope: DEFAULT_GLASS_SCOPE }
   }
 }
 
