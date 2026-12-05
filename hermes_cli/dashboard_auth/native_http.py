@@ -55,7 +55,11 @@ def _own_profile(value, profile_id, *, current=True):
         target = _resolve_profile_dir(value.strip()).resolve()
     except HTTPException:
         raise PermissionError('profile_scope_mismatch') from None
-    if target != Path(profile_id):
+    # Compare registry keys, not raw paths: on Windows the grant's home can differ from the
+    # resolved target only by case, an 8.3 short name (ADMINI~1) or a symlink/junction, which
+    # made every profile-selected write (e.g. the language switch) fail with a false mismatch.
+    from hermes_constants import hermes_home_key
+    if target != Path(profile_id) and hermes_home_key(target) != hermes_home_key(profile_id):
         raise PermissionError('profile_scope_mismatch')
 
 
