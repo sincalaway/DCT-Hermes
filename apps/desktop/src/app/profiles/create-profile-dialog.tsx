@@ -20,7 +20,6 @@ import { createProfile, updateProfileSoul } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { dropBrowserProfilePrefs } from '@/lib/browser-profile-prefs'
 import { AlertTriangle } from '@/lib/icons'
-import { slug } from '@/lib/sanitize'
 import { shellCopy } from '@/lib/shell-copy'
 import type { ProfileInfo } from '@/types/hermes'
 
@@ -75,7 +74,9 @@ export function CreateProfileDialog({
   }, [open, initialCloneFrom])
 
   const trimmed = name.trim()
-  const invalid = trimmed !== '' && !isValidProfileName(trimmed)
+  // DCT-Hermes: any text is accepted (e.g. Chinese); the backend derives a safe id and keeps
+  // the typed text as the display name.
+  const invalid = false
   const busy = status === 'saving' || status === 'done'
 
   async function handleSubmit(event: React.FormEvent) {
@@ -93,20 +94,21 @@ export function CreateProfileDialog({
     try {
       const payload = { name: trimmed, clone_from: cloneFrom, ...(soul.trim() ? { soul } : {}) }
       const result = await (scope === undefined ? createProfile(payload) : createProfile(payload, scope))
+      const created = (result?.name || trimmed).trim()
       // A create never lands on a live profile's name, so a folder or startup profile stored under
       // it was left by a profile deleted before delete dropped them.
-      dropBrowserProfilePrefs(trimmed, scope && typeof scope === 'object' ? scope.connectionId : undefined)
+      dropBrowserProfilePrefs(created, scope && typeof scope === 'object' ? scope.connectionId : undefined)
 
       // Older remote backends do not accept an initial persona in the create request.
       if (soul.trim() && !result.soul_set) {
         await updateProfileSoul(
-          trimmed,
+          created,
           soul,
-          scope && typeof scope === 'object' ? { ...scope, profile: trimmed } : trimmed
+          scope && typeof scope === 'object' ? { ...scope, profile: created } : created
         )
       }
 
-      await onCreated?.(trimmed)
+      await onCreated?.(created)
       setStatus('done')
       closing.current = window.setTimeout(onClose, 800)
     } catch (err) {
@@ -131,7 +133,7 @@ export function CreateProfileDialog({
               id="new-profile-name"
               onValueChange={setName}
               placeholder={shellCopy({ classic: 'my-profile', redesign: 'my-agent' })}
-              sanitize={slug}
+              sanitize={value => value}
               value={name}
             />
             <FieldHint error={invalid}>{p.nameHint}</FieldHint>

@@ -772,6 +772,13 @@ async def list_profiles_endpoint():
 
 @router.post("/api/profiles")
 async def create_profile_endpoint(body: ProfileCreate):
+    # DCT-Hermes: accept free-text (e.g. Chinese) names; store a safe id, keep the text as display_name.
+    from hermes_cli import profiles as _pm
+    try:
+        _profile_id, _display_name = _pm.derive_profile_id(body.name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    body.name = _profile_id
     explicit_source = (body.clone_from or "").strip()
     if explicit_source:
         # Clone config/skills/SOUL (or full state when clone_all) from the named source.
@@ -798,6 +805,9 @@ async def create_profile_endpoint(body: ProfileCreate):
         # socket, and on the gateway's own listener (the Webapp) that socket answers on this loop.
         result = await asyncio.to_thread(provision_profile, request)
     path = result.path
+    if _display_name:
+        _best_effort("Setting display name for new profile %s failed", body.name,
+                     fn=lambda: _pm.write_profile_meta(Path(path), display_name=_display_name))
 
     # Hub installs spawn async, scoped via `-p <name>` (a fresh subprocess re-binds
     # skills_hub.SKILLS_DIR at import). PIDs go back for the UI to poll.
@@ -811,7 +821,7 @@ async def create_profile_endpoint(body: ProfileCreate):
             fn=lambda: _spawn_install(ident))}
         for ident in ((i or "").strip() for i in body.hub_skills) if ident]
 
-    return {"ok": True, "name": body.name, "path": str(path), "model_set": result.model_set,
+    return {"ok": True, "name": body.name, "display_name": _display_name, "path": str(path), "model_set": result.model_set,
             "model_error": result.model_error, "mcp_written": result.mcp_written,
             "skills_disabled": result.skills_disabled, "hub_installs": hub_installs,
             "soul_set": body.soul is not None, "warnings": result.warnings}

@@ -396,6 +396,46 @@ def normalize_profile_name(name: str) -> str:
     return stripped.lower()
 
 
+def derive_profile_id(name: str) -> tuple[str, Optional[str]]:
+    """DCT-Hermes: map a free-text agent name (e.g. Chinese ``辅导费``) to a valid on-disk id.
+
+    Returns ``(profile_id, display_name)``. A name that already is a valid id comes back
+    unchanged with ``display_name=None``. Otherwise the id is an ASCII slug of the name
+    (pinyin when ``pypinyin`` is installed) or ``agent-<hash>``, made unique on disk, and the
+    original text is returned as the display name. Never produces ``\\uXXXX``-style ids.
+    """
+    import hashlib
+    import unicodedata
+
+    raw = (name or "").strip()
+    if not raw:
+        raise ValueError("profile name cannot be empty")
+    normalized = normalize_profile_name(raw)
+    if normalized == "default" or PROFILE_ID_RE.match(normalized):
+        return normalized, None
+
+    text = raw
+    try:  # optional; best effort
+        from pypinyin import lazy_pinyin  # type: ignore
+        text = "-".join(lazy_pinyin(raw))
+    except Exception:
+        pass
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    base = re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-_")[:48].strip("-_")
+    if not base or not base[0].isalnum() or base in _RESERVED_NAMES:
+        base = "agent-" + hashlib.sha1(raw.encode("utf-8")).hexdigest()[:8]
+    candidate, n = base, 2
+    while True:
+        try:
+            exists = profile_exists(candidate)
+        except Exception:
+            exists = False
+        if not exists and PROFILE_ID_RE.match(candidate) and candidate not in _RESERVED_NAMES:
+            return candidate, raw
+        candidate = f"{base[:60]}-{n}"
+        n += 1
+
+
 def validate_profile_name(name: str) -> None:
     """Raise ``ValueError`` unless *name* is a valid profile id (strict as-given lowercase —
     normalize mixed-case input first) and not in ``_RESERVED_NAMES``; ``default`` passes.

@@ -313,6 +313,12 @@ def _(rid, params: dict) -> dict:
     name = str(params.get("name") or "").strip()
     if not name:  # the CLI shows its usual empty-name error, never "may have created"
         return _err(rid, 4061, "name required", data=refusal(ValueError("profile name cannot be empty"))[1])
+    # DCT-Hermes: free-text (e.g. Chinese) names get a safe id; the text becomes display_name.
+    from hermes_cli import profiles as _pm
+    try:
+        name, _display_name = _pm.derive_profile_id(name)
+    except ValueError as e:
+        return _err(rid, 4061, str(e), data=refusal(e)[1])
     clone_from = str(params.get("clone_from") or "").strip() or None
     clone_all = is_truthy_value(params.get("clone_all", False))
     clone_config = is_truthy_value(params.get("clone_config", False)) or (bool(clone_from) and not clone_all)
@@ -340,7 +346,12 @@ def _(rid, params: dict) -> dict:
         # Not a refusal: it may have failed after the profile was made, so never "nothing was created".
         logging.getLogger(__name__).warning("profiles.create %r failed", name, exc_info=True)
         return _err(rid, 5062, message, data=data)
-    out = {"ok": True, "name": name, "path": str(result.path), "soul_written": soul is not None,
+    if _display_name:
+        try:
+            _pm.write_profile_meta(result.path, display_name=_display_name)
+        except Exception:  # health: allow BLE001 -- presentation only
+            logging.getLogger(__name__).warning("display name for %r not written", name, exc_info=True)
+    out = {"ok": True, "name": name, "display_name": _display_name, "path": str(result.path), "soul_written": soul is not None,
            "model_set": result.model_set, "mirrored": result.mirrored, "warnings": result.warnings}
     if receipt is not None:
         out["receipt"] = receipt.to_wire()
