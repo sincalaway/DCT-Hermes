@@ -31,7 +31,15 @@ const defaultConfigClient: I18nConfigClient = {
 
     // Merged defaults make an unset language indistinguishable from saved English.
     // Older backends ignore the option and keep returning English as before.
-    return getHermesConfigRecord(undefined, { includeDefaults: false })
+    // DCT-Hermes: if the ambient profile is a stale/ghost one (its folder is
+    // missing), fall back to the launch home's config, which always exists.
+    return getHermesConfigRecord(undefined, { includeDefaults: false }).catch(error => {
+      if (!isProfileRouteError(error)) {
+        throw error
+      }
+
+      return getHermesConfigRecord('default', { includeDefaults: false })
+    })
   },
   saveConfig: config => {
     if (typeof window === 'undefined' || !window.hermesDesktop?.api) {
@@ -45,18 +53,23 @@ const defaultConfigClient: I18nConfigClient = {
     // 403 profile_scope_mismatch (packaged-app home path differs from the
     // grant's). Retry once against the current profile, which the gateway
     // always accepts.
+    // Also covers a stale active profile whose folder no longer exists: the
+    // language is an app-wide choice, so it is saved to the launch home.
     return saveHermesConfig(config, undefined, { preserveLanguage: true }).catch(error => {
-      if (!/profile_scope_mismatch/.test(String((error as Error)?.message ?? error))) {
+      if (!isProfileRouteError(error)) {
         throw error
       }
 
-      return window.hermesDesktop.api<{ ok: boolean }>({
-        path: '/api/config?preserve_language=true',
-        method: 'PUT',
-        body: { config }
-      })
+      return saveHermesConfig(config, 'default', { preserveLanguage: true })
     })
   }
+}
+
+/** DCT-Hermes: errors that mean "this profile scope can't be reached", not "the save is bad". */
+function isProfileRouteError(error: unknown): boolean {
+  const message = String((error as Error)?.message ?? error)
+
+  return /profile_scope_mismatch|profile_mismatch|does not exist|no directory at|Invalid profile route|Noncanonical/i.test(message)
 }
 
 // DCT-Hermes: the last language the user picked, kept on this machine so the
@@ -283,7 +296,6 @@ export function I18nProvider({
 
   const setLocale = useCallback(
     async (next: Locale) => {
-      const previousLocale = localeRef.current
       const generation = scopeGenerationRef.current
 
       userLocaleRef.current = true
@@ -311,20 +323,8 @@ export function I18nProvider({
 
         // DCT-Hermes: the pick is already remembered on this machine, so keep
         // the interface in the chosen language instead of rolling back.
-        if (/profile_scope_mismatch/.test(nextError.message)) {
-          console.warn('[i18n] language kept locally; backend refused to persist it', nextError)
-
-          return
-        }
-
-        // The write still belongs to the GET's captured origin, but its late
-        // outcome must not roll another profile's chrome back to this one.
-        if (generation === scopeGenerationRef.current) {
-          setLocaleState(previousLocale)
-          setSaveError(nextError)
-        }
-
-        throw nextError
+        // Any backend failure: the interface language is a local choice first.
+        console.warn('[i18n] language kept locally; backend did not persist it', nextError)
       } finally {
         if (generation === scopeGenerationRef.current) {
           setIsSavingLocale(false)
