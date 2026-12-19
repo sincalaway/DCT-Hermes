@@ -5,7 +5,7 @@ version: 1.0.0
 description: >
   Email gateway adapter for DCT-Hermes. Polls an IMAP mailbox for inbound
   messages and replies over SMTP, relaying email threads to and from the
-  Hermes agent.
+  DCT-Hermes.
 author: NousResearch
 requires_env:
   - name: EMAIL_ADDRESS

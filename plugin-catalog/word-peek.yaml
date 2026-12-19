@@ -7,7 +7,7 @@ description: >-
   captured chat, and save notes or whole-document edits with verified backups
   and Undo. Web selections use the consent-based preview SDK and are read-only.
   Chat answers are matched to their submitted turn. Selected text, context,
-  references and whole-edit documents go through the configured Hermes agent
+  references and whole-edit documents go through the configured DCT-Hermes
   and its tools. Reads and writes use the Desktop file SDK; edited documents
   and exclusive .word-peek-*.bak copies stay in the granted folder.
   Glossary and recovery metadata use plugin storage. No agent tools, hooks,

@@ -8,7 +8,7 @@ docs_url: https://github.com/AtlasOmnia/sidecar-libreoffice/tree/ea7a4a41e5a8e91
 sha: ea7a4a41e5a8e91b37e104d1e18285dfa083f7d4
 version: "0.5.1"
 description: >-
-  Sidecar for LibreOffice by Atlas Omnia — your Hermes agent reads and edits the Calc,
+  Sidecar for LibreOffice by Atlas Omnia — your DCT-Hermes reads and edits the Calc,
   Writer and Impress documents you already have open. 55 tools target documents by
   document_id; supported edits are one named undo step and Hermes can undo its own changes.
   Click Open Sidecar in LibreOffice's sidebar to chat in the separate Sidecar window.

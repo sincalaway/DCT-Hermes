@@ -3,7 +3,7 @@ title: Shaderbrücke
 repo: https://github.com/studioluftbruecke/hermes-shaderbruecke
 sha: 51fd3176aa0fa35a1f4ae9c7f31335813a33d3ea
 description: >-
-  Make GLSL shaders with your Hermes agent, see them render, tune them by hand, and take them into
+  Make GLSL shaders with your DCT-Hermes, see them render, tune them by hand, and take them into
   the tool you ship in, with a frame-by-frame proof on every export. Disclosure: each render starts
   a headless Chromium child on the Hermes host with the network blocked; no network calls, no
   telemetry, no credentials.

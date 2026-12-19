@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Callable, Literal, Mapping, Optional
 
+from utils.booleans import parse_bool_token
+
 if TYPE_CHECKING:
     from tools.mcp.connection import MCPServerTask
     from tools.mcp.policy import CostPolicy
@@ -31,10 +33,10 @@ class MCPRuntimeStore:
     servers: dict[ServerKey, MCPServerTask] = field(default_factory=dict)
     scope_keys: dict[ServerKey, Optional[str]] = field(default_factory=dict)
     tool_scopes: dict[ServerKey, set[Optional[str]]] = field(default_factory=dict)
-    adopted_identities: dict[ServerKey, dict[Optional[str], str]] = field(default_factory=dict)
+    adopted_identities: dict[ServerKey, dict[Optional[str], Optional[str]]] = field(default_factory=dict)
     connecting: set[ServerKey] = field(default_factory=set)
     connect_errors: dict[ServerKey, str] = field(default_factory=dict)
-    orphaned_adopters: dict[str, set[Optional[str]]] = field(default_factory=dict)
+    orphaned_adopters: dict[str, set[str]] = field(default_factory=dict)
     lazy_configs: dict[ServerKey, dict[str, Any]] = field(default_factory=dict)
     lazy_fingerprints: dict[ServerKey, str] = field(default_factory=dict)
     lazy_tool_names: dict[ServerKey, list[str]] = field(default_factory=dict)
@@ -149,8 +151,6 @@ _CREDENTIAL_PATTERN = re.compile(
     r"|(?:token|key|API_KEY|password|secret)=[^\s&,;\"']{1,255})",
     re.IGNORECASE,
 )
-_TRUE_WORDS = frozenset({"true", "1", "yes", "on"})
-_FALSE_WORDS = frozenset({"false", "0", "no", "off"})
 
 ServerKey = str | tuple[str, str]
 
@@ -233,11 +233,9 @@ def _parse_boolish(value: Any, default: bool = True) -> bool:
     if isinstance(value, (bool, int, float)):
         return bool(value)
     if isinstance(value, str):
-        lowered = value.strip().lower()
-        if lowered in _TRUE_WORDS:
-            return True
-        if lowered in _FALSE_WORDS:
-            return False
+        parsed = parse_bool_token(value)
+        if parsed is not None:
+            return parsed
     logger.warning("MCP config expected a boolean-ish value, got %r; using default=%s", value, default)
     return default
 

@@ -59,7 +59,7 @@ def build_relay_command_manifest() -> list[dict[str, Any]]:
         _cmd("undo", "Remove the last exchange"),
         _cmd("status", "Show Hermes session status"),
         _cmd("sethome", "Set this chat as the home channel"),
-        _cmd("stop", "Stop the running Hermes agent"),
+        _cmd("stop", "Stop the running DCT-Hermes"),
         _cmd("steer", "Inject a message after the next tool call (no interrupt)",
              _opt("text", "What to tell the agent")),
         _cmd("compress", "Compress conversation context"),

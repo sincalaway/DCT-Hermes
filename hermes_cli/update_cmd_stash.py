@@ -662,7 +662,7 @@ def _reject_unsafe_stash_restore(
     from hermes_cli.update_cmd import _git_untracked_paths
     from hermes_cli.update_cmd_git import _no_move
     print()
-    print("✗ Restored local changes made the Hermes agent unexecutable.")
+    print("✗ Restored local changes made the DCT-Hermes unexecutable.")
     print(f"  Health check failed: {failing_target}")
     if detail:
         for line in str(detail).splitlines()[:6]:
