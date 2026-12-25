@@ -147,6 +147,7 @@ describe('macOS DMG upgrade prompt stays in front of the running older app', () 
       appName: 'DCT-Hermes',
       isPackaged: true,
       installStamp: stamp,
+      hermesHome: USER_DATA,
       resourcesPath: '/Volumes/DCT-Hermes/DCT-Hermes.app/Contents/Resources',
       log: () => undefined
     })
