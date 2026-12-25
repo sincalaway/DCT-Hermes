@@ -8,7 +8,7 @@
 
 import { computed } from 'nanostores'
 
-import avatarSheet from '@/assets/agent-avatars-sheet.avif'
+import avatarSheet from '@/assets/agent-avatars-sheet.png'
 import { chatAgentCount } from '@/lib/chat-agent-identity'
 import { hostHas } from '@/lib/host-capabilities'
 
