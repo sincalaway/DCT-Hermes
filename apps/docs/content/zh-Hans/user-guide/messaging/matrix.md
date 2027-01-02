@@ -1,7 +1,7 @@
 ---
 sidebar_position: 9
 title: "Matrix"
-description: "将 DCT-Hermes 设置为 Matrix 机器人"
+description: "将 Hermes Agent 设置为 Matrix 机器人"
 ---
 
 # Matrix 设置
@@ -9,7 +9,7 @@ description: "将 DCT-Hermes 设置为 Matrix 机器人"
 本页的 Python 依赖命令使用 [PM 准备的源码环境](../../reference/package-management.md#developer-workflow)。
 依赖变更后，请重新激活该 checkout 并重启 Hermes。
 
-DCT-Hermes 与 Matrix 集成，Matrix 是一种开放的联邦消息协议。Matrix 允许你运行自己的 homeserver，也可以使用 matrix.org 等公共 homeserver——无论哪种方式，你都保持对通信的控制权。机器人通过 `mautrix` Python SDK 连接，通过 DCT-Hermes 管道（包括工具调用、记忆和推理）处理消息，并实时响应。它支持文本、文件附件、图片、音频、视频，以及可选的端对端加密（E2EE）。
+Hermes Agent 与 Matrix 集成，Matrix 是一种开放的联邦消息协议。Matrix 允许你运行自己的 homeserver，也可以使用 matrix.org 等公共 homeserver——无论哪种方式，你都保持对通信的控制权。机器人通过 `mautrix` Python SDK 连接，通过 Hermes Agent 管道（包括工具调用、记忆和推理）处理消息，并实时响应。它支持文本、文件附件、图片、音频、视频，以及可选的端对端加密（E2EE）。
 
 Hermes 兼容任何 Matrix homeserver——Synapse、Conduit、Dendrite 或 matrix.org。
 
@@ -158,9 +158,11 @@ MATRIX_USER_ID=@hermes:your-server.org
 MATRIX_PASSWORD=your-password
 ```
 
+如果要使用加密房间，还需设置 `MATRIX_DEVICE_ID`。如果没有配置设备 ID，服务器会在每次启动时注册一个新设备，机器人每次都会得到新的加密身份。
+
 ## 第三步：找到你的 Matrix 用户 ID
 
-DCT-Hermes 使用你的 Matrix 用户 ID 来控制谁可以与机器人交互。Matrix 用户 ID 的格式为 `@username:server`。
+Hermes Agent 使用你的 Matrix 用户 ID 来控制谁可以与机器人交互。Matrix 用户 ID 的格式为 `@username:server`。
 
 查找方式：
 
@@ -172,7 +174,7 @@ DCT-Hermes 使用你的 Matrix 用户 ID 来控制谁可以与机器人交互。
 Matrix 用户 ID 始终以 `@` 开头，并包含 `:` 后跟服务器名称。例如：`@alice:matrix.org`、`@bob:your-server.com`。
 :::
 
-## 第四步：配置 DCT-Hermes
+## 第四步：配置 Hermes Agent
 
 ### 方式 A：交互式设置（推荐）
 
@@ -245,31 +247,26 @@ Hermes 支持 Matrix 端对端加密，你可以在加密房间中与机器人�
 
 ### 前提条件
 
-E2EE 需要带有加密扩展的 `mautrix` 库（即 `[matrix-e2ee]` extra）以及 `libolm` C 库：
+E2EE 运行在 [vodozemac](https://github.com/matrix-org/vodozemac) 之上，这是 Matrix.org 基金会经过审计的 Olm/Megolm Rust 实现，通过预编译的 Python wheel 安装，支持 Linux、macOS 和 Windows。不需要 C 编译器、CMake 或系统 `libolm`：
 
 ```bash
-# 安装 E2EE 依赖闭包（mautrix[encryption] → python-olm；仅限 Linux）
-python -c "import pm; pm.sync_venv(['matrix-e2ee'], explicit=True)"
-
-# 或通过 hermes extras 安装
-cd ~/.hermes/DCT-Hermes && python -c "import pm; pm.sync_venv(['matrix-e2ee'], explicit=True)"
+# 安装 E2EE 依赖
+hermes pm install --extra matrix-e2ee
 ```
 
-单独的 `[matrix]` extra 只是普通客户端——它不会解析 `python-olm`，因此关闭 E2EE 的部署
-不会安装任何加密依赖，也不需要 C++ 工具链。
+单独的 `[matrix]` extra 只是普通客户端，不会安装任何加密依赖。
 
-你还需要在系统上安装 `libolm`：
+`MATRIX_E2EE_BACKEND` 用于选择 Olm/Megolm 实现：`auto`（默认，使用 vodozemac；仅当缺少 vodozemac 时才回退到旧的 python-olm/libolm）、`vodozemac`（绝不回退）或 `libolm`（已弃用的后备方案，仅限 Linux，使用 `hermes pm install --extra matrix-libolm` 安装）。
 
-```bash
-# Debian/Ubuntu
-sudo apt install libolm-dev
+整个网关共用一个后端。如果一个网关运行多个 profile，请在启动网关的 profile（通常是默认 profile）的 `.env` 中设置 `MATRIX_E2EE_BACKEND`；写在其他 profile 的 `.env` 中会被忽略。`MATRIX_E2EE_MODE` 可以按 profile 分别设置。
 
-# macOS
-brew install libolm
+:::info[从 libolm 升级现有的 E2EE 机器人]
+首次以 vodozemac 启动时，会就地迁移 `crypto.db`：身份密钥、设备和所有历史消息的解密密钥都会保留。迁移前，Hermes 会把存储复制为 `crypto.db.libolm-backup-<时间戳>`（权限 `0600`，其中包含机器人的私钥）。如果无法写入该副本，E2EE 设置会停止，存储保持不变。
 
-# Fedora
-sudo dnf install libolm-devel
-```
+只有机器人保持同一设备时，身份才会保留。访问令牌属于固定的设备，只要不更换令牌就无需操作。使用密码登录时，请在升级前将 `MATRIX_DEVICE_ID` 设为机器人当前的设备 ID。如果从未设置过，请先停止网关，再从 `agent.log` 中找到包含该机器人 `crypto.db` 路径的最近一条 `Matrix: E2EE enabled`，使用其中的 `device_id=` 值。如果该机器人的 profile 由另一个 profile 的网关提供服务，请检查两者的 `agent.log`。
+
+迁移是单向的。要在 Linux 上回到 libolm，请停止网关，安装 `matrix-libolm`，设置 `MATRIX_E2EE_BACKEND=libolm`，并生成新的访问令牌。新令牌会为机器人分配新设备，联系人可以重新与它通信，但它无法读取切换之前的消息。不要只在旧令牌下恢复备份：服务器仍会分发机器人在备份之后创建的一次性密钥，使用这些密钥的联系人发来的消息会丢失。备份仅作为最后手段，确认机器人正常工作后请将其删除。
+:::
 
 ### 启用 E2EE
 
@@ -327,7 +324,7 @@ Hermes 在启动时会检测到此情况并拒绝启用 E2EE，日志显示：`d
 
 2. 删除本地加密存储并重启 Hermes：
    ```bash
-   rm -f ~/.hermes/platforms/matrix/store/crypto.db*
+   rm -f ~/.hermes/platforms/matrix/store/crypto.db{,-shm,-wal}
    # 重启 hermes
    ```
 
@@ -335,7 +332,7 @@ Hermes 在启动时会检测到此情况并拒绝启用 E2EE，日志显示：`d
 :::
 
 :::info
-如果无法安装 `mautrix[encryption]`（`[matrix-e2ee]` extra）或缺少 `libolm`：`optional` 模式会回退到普通（未加密）客户端，并在日志中记录警告；`required` 模式（包括 `MATRIX_ENCRYPTION=true`）会报错并拒绝启动 Matrix 适配器。默认的 `MATRIX_E2EE_MODE=off` 下不会安装任何相关依赖，也不会记录警告。
+如果缺少 E2EE 依赖，`MATRIX_E2EE_MODE=optional` 会回退到普通（未加密）客户端，并在日志中记录警告。`required` 模式（`MATRIX_ENCRYPTION=true` 也会选择该模式）则会拒绝连接；如需以未加密方式运行 Matrix，请设置 `MATRIX_E2EE_MODE=off` 或 `optional`。
 :::
 
 ## 主房间
@@ -395,7 +392,7 @@ MATRIX_ALLOWED_ROOMS="!abc123def456:matrix.example.org,!opsroom789:matrix.exampl
 
 ### 机器人加入房间但静默丢弃所有消息（时钟偏差）
 
-**原因**：主机系统时钟超前于实际时间。Matrix 适配器应用了 5 秒启动宽限过滤器（`event_ts < startup_ts - 5`）以忽略初始同步中重放的事件。当系统时钟超前时，每个传入事件看起来都"早于启动时间"，在到达消息处理器之前就被丢弃——机器人看起来已连接但从不回复。参见 [#12614](https://github.com/sincalaway/DCT-Hermes/issues/12614)。
+**原因**：主机系统时钟超前于实际时间。Matrix 适配器应用了 5 秒启动宽限过滤器（`event_ts < startup_ts - 5`）以忽略初始同步中重放的事件。当系统时钟超前时，每个传入事件看起来都"早于启动时间"，在到达消息处理器之前就被丢弃——机器人看起来已连接但从不回复。参见 [#12614](https://github.com/NousResearch/hermes-agent/issues/12614)。
 
 **症状**：Gateway 日志显示 `Matrix: dropped N live events as 'too old' more than 30s after startup`。
 
@@ -436,15 +433,15 @@ python -c "import pm; pm.sync_venv(['matrix'], explicit=True)"
 或通过 Hermes extras：
 
 ```bash
-cd ~/.hermes/DCT-Hermes && python -c "import pm; pm.sync_venv(['matrix'], explicit=True)"
+cd ~/.hermes/hermes-agent && python -c "import pm; pm.sync_venv(['matrix'], explicit=True)"
 ```
 
 ### 加密错误/"无法解密事件"
 
-**原因**：缺少加密密钥、未安装 `libolm`，或机器人设备未被信任。
+**原因**：缺少加密密钥、未安装 E2EE 依赖，或机器人设备未被信任。
 
 **解决方法**：
-1. 确认系统上已安装 `libolm`（参见上方 E2EE 章节）。
+1. 确认已安装 E2EE 依赖（参见上文的“前提条件”）。
 2. 确保 `.env` 中设置了 `MATRIX_ENCRYPTION=true`。
 3. 在你的 Matrix 客户端（Element）中，进入机器人的个人资料 → 会话 → 验证/信任机器人的设备。
 4. 如果机器人刚加入加密房间，它只能解密*加入后*发送的消息。更早的消息无法访问。
@@ -472,7 +469,7 @@ cd ~/.hermes/DCT-Hermes && python -c "import pm; pm.sync_venv(['matrix'], explic
        "type": "m.login.password",
        "identifier": {"type": "m.id.user", "user": "@hermes:your-server.org"},
        "password": "***",
-       "initial_device_display_name": "DCT-Hermes"
+       "initial_device_display_name": "Hermes Agent"
      }'
    ```
 
@@ -515,9 +512,9 @@ cd ~/.hermes/DCT-Hermes && python -c "import pm; pm.sync_venv(['matrix'], explic
 **为什么需要新的访问令牌？** 每个 Matrix 访问令牌绑定到特定的设备 ID。使用相同设备 ID 但新的加密密钥会导致其他 Matrix 客户端不信任该设备（它们将身份密钥的变更视为潜在的安全漏洞）。新的访问令牌获得一个没有过期密钥历史的新设备 ID，其他客户端会立即信任它。
 :::
 
-## 代理模式（macOS 上的 E2EE）
+## 代理模式（在独立环境中运行 Matrix 适配器）
 
-Matrix E2EE 需要 `libolm`，而该库无法在 macOS ARM64（Apple Silicon）上编译。`DCT-Hermes[matrix]` extra 仅限 Linux。如果你在 macOS 上，代理模式允许你在 Linux 虚拟机的 Docker 容器中运行 E2EE，而实际的 agent 在 macOS 上原生运行，可完整访问你的本地文件、记忆和技能。
+E2EE 可在 Linux、macOS 和 Windows 上原生运行（vodozemac wheel），因此加密不再需要代理模式。当 Matrix 适配器必须与 agent 分开运行时（网络隔离、加固的容器），它仍然有用：适配器在 Linux 虚拟机的 Docker 容器中运行，而实际的 agent 在主机上原生运行，可完整访问你的本地文件、记忆和技能。
 
 ### 工作原理
 
@@ -549,6 +546,12 @@ API_SERVER_ENABLED=true
 API_SERVER_KEY=your-secret-key-here
 API_SERVER_HOST=0.0.0.0
 ```
+
+:::warning[不要在主机上运行 Matrix]
+从 Mac 的 `~/.hermes/.env` 中删除 `MATRIX_ACCESS_TOKEN` 和 `MATRIX_PASSWORD`。主机本身可以运行
+明文 Matrix，残留的凭据会让它在容器之外再连接一个未加密的客户端：导致重复回复；如果共用同一个
+令牌，主机还可能取走容器所需的房间密钥。请为容器使用单独的访问令牌。
+:::
 
 - `API_SERVER_HOST=0.0.0.0` 绑定到所有接口，使 Docker 容器可以访问。
 - `API_SERVER_KEY` 是非回环绑定的必填项。请选择一个强随机字符串。
@@ -664,7 +667,7 @@ services:
 始终设置 `MATRIX_ALLOWED_USERS` 以限制可与机器人交互的用户。若不设置，gateway 默认拒绝所有用户作为安全措施。只添加你信任的人的用户 ID——授权用户可完整访问 agent 的所有功能，包括工具调用和系统访问。
 :::
 
-有关保护 DCT-Hermes 部署的更多信息，请参阅[安全指南](../security.md)。
+有关保护 Hermes Agent 部署的更多信息，请参阅[安全指南](../security.md)。
 
 ## 注意事项
 

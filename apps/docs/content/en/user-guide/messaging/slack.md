@@ -1,12 +1,12 @@
 ---
 sidebar_position: 4
 title: "Slack"
-description: "Set up DCT-Hermes as a Slack bot using Socket Mode"
+description: "Set up Hermes Agent as a Slack bot using Socket Mode"
 ---
 
 # Slack Setup
 
-Connect DCT-Hermes to Slack as a bot using Socket Mode. Socket Mode uses WebSockets instead of
+Connect Hermes Agent to Slack as a bot using Socket Mode. Socket Mode uses WebSockets instead of
 public HTTP endpoints, so your Hermes instance doesn't need to be publicly accessible — it works
 behind firewalls, on your laptop, or on a private server.
 
@@ -30,7 +30,7 @@ the steps below.
 ## Step 1: Create a Slack App
 
 The fastest path is to paste a manifest Hermes generates for you. It
-declares every built-in slash command (`/btw`, `/stop`, `/model`, …),
+declares the most-used slash commands (`/btw`, `/stop`, `/model`, …),
 every required OAuth scope, every event subscription, and enables Socket
 Mode — all at once.
 
@@ -68,7 +68,7 @@ Mode — all at once.
 1. Go to [https://api.slack.com/apps](https://api.slack.com/apps)
 2. Click **Create New App**
 3. Choose **From scratch**
-4. Enter an app name (e.g., "DCT-Hermes") and select your workspace
+4. Enter an app name (e.g., "Hermes Agent") and select your workspace
 5. Click **Create App**
 
 You'll land on the app's **Basic Information** page. Continue with
@@ -244,7 +244,7 @@ suppresses those incomplete-turn warnings from the thread and keeps the diagnost
 After starting the gateway, you need to **invite the bot** to any channel where you want it to respond:
 
 ```
-/invite @DCT-Hermes
+/invite @Hermes Agent
 ```
 
 The bot will **not** automatically join channels. You must invite it to each channel individually.
@@ -253,16 +253,21 @@ The bot will **not** automatically join channels. You must invite it to each cha
 
 ## Slash Commands
 
-Every Hermes command (`/btw`, `/stop`, `/new`, `/model`, `/help`, ...)
-is a native Slack slash command — exactly the way they work on Telegram
-and Discord. Type `/` in Slack and the autocomplete picker lists every
-Hermes command with its description.
+Hermes commands (`/btw`, `/stop`, `/new`, `/model`, ...) are native Slack
+slash commands, the way they work on Telegram and Discord. Type `/` in
+Slack and the autocomplete picker lists them with their descriptions.
 
-Under the hood: Hermes ships with a generated Slack app manifest (see
-Step 1, Option A) that declares every command in
-[`COMMAND_REGISTRY`](https://github.com/sincalaway/DCT-Hermes/blob/main/hermes_cli/commands.py)
-as a slash command. In Socket Mode, Slack routes the command event
-through the WebSocket regardless of the manifest's `url` field.
+Slack allows at most **25 slash commands per app**, and Hermes has more
+commands than that. The generated manifest (see Step 1, Option A) therefore
+declares `/hermes` plus up to 24 of the most-used commands (`/new`,
+`/stop`, `/btw`, `/queue`, `/steer`, `/model`, `/resume`, `/approve`, ...).
+Every other command is reached through `/hermes <command>` — for example
+`/hermes usage`, `/hermes title My session`, `/hermes help` — or with the
+`!` prefix (`!usage`). An app created when Slack allowed more commands keeps
+its extra slashes declared, and Hermes still answers them; one that has since been
+renamed (`/sessions`, `/topup`) replies with the new name. In Socket Mode,
+Slack routes the command event through the WebSocket regardless of the
+manifest's `url` field.
 
 ### Agent messaging experience
 
@@ -281,6 +286,12 @@ identify a Messages-tab DM and receive the user's active Slack context with a
 turn. Hermes only supplies that context as a label; it does not read the viewed
 channel's history.
 
+The Agent manifest also subscribes to `agent_session_stopped`, which makes
+Slack show its native **Stop** button while Hermes is working. Clicking it acts
+like typing `/stop`, for that thread only: the turn running there is interrupted
+and the thread's working status clears. Apps on an older manifest can add the
+`agent_session_stopped` bot event by hand under **Event Subscriptions**.
+
 ### Refreshing slash commands after updates
 
 When Hermes adds new commands (e.g. after `hermes update`), regenerate
@@ -298,9 +309,10 @@ Then in Slack:
 4. **Save**. Slack will prompt to reinstall the app if scopes or slash
    commands changed.
 
-### Legacy `/hermes <subcommand>` still works
+### `/hermes <subcommand>` reaches every command
 
-For backward compatibility with older manifests, you can still type
+Commands that don't get one of the 25 native slots are always reachable as
+`/hermes <command>`. Any command works this way, so you can also type
 `/hermes bg run the tests` — Hermes routes it the same way as `/bg
 run the tests`. Free-form questions also work: `/hermes what's the
 weather?` is treated as a regular message.
@@ -407,7 +419,7 @@ Understanding how Hermes behaves in different contexts:
 | Context | Behavior |
 |---------|----------|
 | **DMs** | Bot responds to every message — no @mention needed |
-| **Channels** | Bot **only responds when @mentioned** (e.g., `@DCT-Hermes what time is it?`). In channels, Hermes replies in a thread attached to that message. |
+| **Channels** | Bot **only responds when @mentioned** (e.g., `@Hermes Agent what time is it?`). In channels, Hermes replies in a thread attached to that message. |
 | **Threads** | If you @mention Hermes inside an existing thread, it replies in that same thread. Once the bot has an active session in a thread, **subsequent replies in that thread do not require @mention** — the bot follows the conversation naturally. |
 
 :::tip
@@ -772,6 +784,7 @@ How `mentions` mode gates:
 - A peer-bot message is accepted **only when the message itself contains a current `@mention` of this bot** — in its text or its Block Kit blocks. Thread history does not count: a bot having been mentioned earlier in the thread, replies to the bot's own messages, and active thread sessions do **not** admit later unmentioned peer-bot messages. This is deliberate — it is what breaks agent-to-agent ack/status loops.
 - Human messages are unaffected; normal mention gating applies to them.
 - Hermes always ignores its own messages, in every mode, to prevent self-echo loops.
+- An admitted bot can talk to the agent, but it runs a slash command (`@hermes /new`, `/approve`, ...) only if `group_allow_admin_from` names it or `group_user_allowed_commands` lists the command. See [Other bots in a chat](./index.md#other-bots-in-a-chat).
 
 `mentions` is the recommended mode for bot-to-bot collaboration: each agent must explicitly summon the other per turn. Avoid `all` unless every peer bot's own reply policy is loop-safe — two bots that answer everything will answer each other forever. Detection covers labeled bot messages (`bot_id`, `subtype: bot_message`), app-originated events, and unlabeled bot *users* (probed via `users.info`), so peer Hermes agents are filtered consistently across workspaces.
 
@@ -974,7 +987,7 @@ cron job results, and other proactive notifications. To find a channel ID:
 SLACK_HOME_CHANNEL=C01234567890
 ```
 
-Make sure the bot has been **invited to the channel** (`/invite @DCT-Hermes`).
+Make sure the bot has been **invited to the channel** (`/invite @Hermes Agent`).
 
 ### Cron delivery targeting
 
@@ -1052,7 +1065,7 @@ Tokens from this file are merged with any tokens specified via `SLACK_BOT_TOKEN`
 
 Hermes supports voice on Slack:
 
-- **Incoming:** Voice/audio messages are automatically transcribed using the configured STT provider: local `faster-whisper`, Groq Whisper (`GROQ_API_KEY`), or OpenAI Whisper (`VOICE_TOOLS_OPENAI_KEY`)
+- **Incoming:** Voice/audio messages are automatically transcribed using the configured STT provider: local transcription (the default, no key), Groq Whisper (`GROQ_API_KEY`), or OpenAI Whisper (`VOICE_TOOLS_OPENAI_KEY`)
 - **Outgoing:** TTS responses are sent as audio file attachments
 
 ---
@@ -1107,13 +1120,13 @@ Notes:
 | Problem | Solution |
 |---------|----------|
 | Bot doesn't respond to DMs | Verify `message.im` is in your event subscriptions and the app is reinstalled |
-| Bot works in DMs but not in channels | **Most common issue.** Add `message.channels` and `message.groups` to event subscriptions, reinstall the app, and invite the bot to the channel with `/invite @DCT-Hermes` |
+| Bot works in DMs but not in channels | **Most common issue.** Add `message.channels` and `message.groups` to event subscriptions, reinstall the app, and invite the bot to the channel with `/invite @Hermes Agent` |
 | Bot doesn't respond to @mentions in channels | 1) Check `message.channels` event is subscribed. 2) Bot must be invited to the channel. 3) Ensure `channels:history` scope is added. 4) Reinstall the app after scope/event changes |
 | Bot ignores messages in private channels | Add both the `message.groups` event subscription and `groups:history` scope, then reinstall the app and `/invite` the bot |
 | Bot doesn't respond in group DMs (multi-person DMs) | Add the `message.mpim` event subscription and the `mpim:history` scope (plus `mpim:read`), then **reinstall** the app. Without `message.mpim`, Slack never delivers group-DM messages to the bot — even though 1:1 DMs work. |
 | "Sending messages to this app has been turned off" in DMs | Enable the **Messages Tab** in App Home settings (see Step 5) |
 | "not_authed" or "invalid_auth" errors | Regenerate your Bot Token and App Token, update `.env` |
-| Bot responds but can't post in a channel | Invite the bot to the channel with `/invite @DCT-Hermes` |
+| Bot responds but can't post in a channel | Invite the bot to the channel with `/invite @Hermes Agent` |
 | Bot can chat but can't read uploaded images/files | Add `files:read`, then **reinstall** the app. Hermes now surfaces attachment access diagnostics in-chat when Slack returns scope/auth/permission failures. |
 | `missing_scope` error | Add the required scope in OAuth & Permissions, then **reinstall** the app |
 | Socket disconnects frequently | Check your network; Bolt auto-reconnects but unstable connections cause lag |
@@ -1129,7 +1142,7 @@ If the bot isn't working in channels, verify **all** of the following:
 4. ✅ `channels:history` scope is added (for public channels)
 5. ✅ `groups:history` scope is added (for private channels)
 6. ✅ App was **reinstalled** after adding scopes/events
-7. ✅ Bot was **invited** to the channel (`/invite @DCT-Hermes`)
+7. ✅ Bot was **invited** to the channel (`/invite @Hermes Agent`)
 8. ✅ You are **@mentioning** the bot in your message
 
 ---
