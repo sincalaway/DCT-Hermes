@@ -381,7 +381,7 @@ jobs:
       - name: Upload ${{ matrix.marker }} flake telemetry JUnit reports
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flake-report-python-os-${{ matrix.marker }}-${{ runner.arch }}-${{ inputs.commit || github.sha }}
           path: ${{ runner.temp }}/pytest-junit-os-${{ matrix.marker }}-${{ runner.arch }}*.xml
@@ -536,7 +536,7 @@ jobs:
       - name: Upload windows arm64 flake telemetry JUnit reports
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flake-report-python-os-windows-${{ runner.arch }}-${{ inputs.commit || github.sha }}
           path: ${{ runner.temp }}/pytest-junit-os-windows-${{ runner.arch }}*.xml
@@ -662,7 +662,7 @@ jobs:
       - name: Upload Windows E2E flake telemetry JUnit reports
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flake-report-python-e2e-windows-${{ inputs.commit || github.sha }}
           path: ${{ runner.temp }}/pytest-junit-e2e-windows*.xml
